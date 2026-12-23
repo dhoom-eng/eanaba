@@ -1,0 +1,33 @@
+[build]
+  command = "node scripts/prepare-netlify.mjs"
+  publish = "www"
+
+[[redirects]]
+  from = "/admin/dashboard"
+  to = "/admin/dashboard.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin/dashboard/"
+  to = "/admin/dashboard.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin/"
+  to = "/admin/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin/login"
+  to = "/admin/index.html"
+  status = 200
+  force = true

@@ -4,6 +4,7 @@
   "private": true,
   "description": "EANABA متجر عنبة",
   "scripts": {
+    "build:netlify": "node scripts/prepare-netlify.mjs",
     "cap:add": "cap add android",
     "cap:sync": "cap sync android",
     "android:open": "cap open android",
@@ -14,7 +15,9 @@
     "@capacitor/android": "^8.0.0",
     "@capacitor/browser": "^8.0.0",
     "@capacitor/core": "^8.0.0",
-    "@capacitor/geolocation": "^8.0.0"
+    "@capacitor/geolocation": "^8.0.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide": "^1.96.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

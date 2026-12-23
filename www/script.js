@@ -1,15 +1,149 @@
+import { supabase } from './supabase.js';
 const STORE = {
   whatsapp: '967770399011',
   cartKey: 'eanaba-food-cart-v1',
-  // Prices are sample values only; update this catalog when the final menu/prices are confirmed.
-  products: [
-    { id: 'stuffed-grape-leaves', name: 'ورق العنب', category: 'الأكثر طلباً', description: 'لفائف ورق عنب محشية بالأرز والبهارات، جاهزة لتزيّن سفرتكم.', price: 3000, image: 'assets/images/grape-leaves.jpg', alt: 'طبق ورق العنب الخاص بمتجر عنبة', badge: 'الأكثر طلباً' },
-    { id: 'grape-leaf-fatta', name: 'فتة ورق العنب', category: 'طبق عنبة', description: 'طبقات شهية تجمع ورق العنب مع لمسات الفتة ونكهة بيتية.', price: 2500, image: 'assets/images/grape-fatteh.jpg', alt: 'فتة ورق العنب الخاصة بمتجر عنبة', badge: 'طبق مميز' },
-    { id: 'grape-meat', name: 'بطاطس ورق عنب', category: 'طبق عنبة', description: 'بطاطس بنكهة ورق العنب، طبق غني يضيف نكهة مميزة لسفرتكم.', price: 1000, image: null, alt: 'صورة بطاطس ورق عنب غير متوفرة حالياً', badge: 'طبق مميز' },
-    { id: 'grape-leaf-indomie', name: 'إندومي بورق العنب', category: 'طبق عنبة', description: 'خلطة مختلفة تجمع الإندومي مع طعم ورق العنب اللذيذ.', price: 1500, image: 'assets/images/indomie-grape.jpg', alt: 'إندومي بورق العنب الخاص بمتجر عنبة', badge: '' }
-  ]
+  products: [],
+  categories: [],
+  activeCategory: '',
+  settings: {}
 };
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+function safeImageUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(String(value), window.location.href);
+    return ['https:', 'http:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadStoreSettings() {
+  const { data, error } = await supabase.from('site_settings').select('settings').eq('id', 1).maybeSingle();
+  if (error) {
+    console.warn('Store settings are not available yet:', error.message);
+    return;
+  }
+
+  const settings = data?.settings || {};
+  STORE.settings = settings;
+  if (settings.appearance && !localStorage.getItem('eanaba-theme')) applyTheme(settings.appearance);
+  if (settings.whatsapp) {
+    STORE.whatsapp = String(settings.whatsapp).replace(/\D/g, '') || STORE.whatsapp;
+    const contactLink = document.querySelector('.contact-whatsapp');
+    if (contactLink) {
+      contactLink.href = `https://wa.me/${STORE.whatsapp}`;
+      const phoneLabel = contactLink.querySelector('strong');
+      if (phoneLabel) phoneLabel.textContent = `+${STORE.whatsapp}`;
+    }
+  }
+  if (settings.store_name) {
+    document.title = `${settings.store_name} EANABA | طعم البيت.. في كل حبة`;
+    document.querySelectorAll('.brand-name strong, .footer-brand').forEach((element) => {
+      element.firstChild.textContent = settings.store_name;
+    });
+  }
+  if (settings.store_logo) {
+    const logoUrl = safeImageUrl(settings.store_logo);
+    if (logoUrl) document.querySelectorAll('.brand-logo').forEach((logo) => { logo.src = logoUrl; });
+  }
+  if (settings.description) document.querySelector('meta[name="description"]')?.setAttribute('content', settings.description);
+  if (settings.working_hours) {
+    const hoursLabel = document.querySelector('.contact-place small');
+    if (hoursLabel) hoursLabel.textContent = `أوقات العمل: ${settings.working_hours}`;
+  }
+  const socialContainer = document.querySelector('#social-links');
+  if (socialContainer && settings.social_links && typeof settings.social_links === 'object') {
+    const socialLabels = { instagram: 'إنستغرام', tiktok: 'تيك توك', facebook: 'فيسبوك', snapchat: 'سناب شات', x: 'إكس' };
+    const socialLinks = Object.entries(settings.social_links)
+      .filter(([platform, value]) => socialLabels[platform.toLowerCase()] && typeof value === 'string')
+      .map(([platform, value]) => {
+        try {
+          const url = new URL(value);
+          if (url.protocol !== 'https:') return '';
+          return `<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(socialLabels[platform.toLowerCase()])} ↗</a>`;
+        } catch { return ''; }
+      }).filter(Boolean);
+    socialContainer.innerHTML = socialLinks.join('');
+    socialContainer.hidden = socialLinks.length === 0;
+  }
+  if (settings.welcome_message) {
+    const intro = document.querySelector('.contact-band > div p');
+    if (intro) intro.textContent = settings.welcome_message;
+  }
+  orderForm.querySelector('.submit-order').disabled = settings.accepting_orders === false;
+  if (settings.accepting_orders === false) formMessage.textContent = 'نعتذر، استقبال الطلبات متوقف حالياً.';
+  if (settings.delivery_fee != null) {
+    const fee = Number(settings.delivery_fee) || 0;
+    const summary = document.querySelector('.summary-total > span');
+    if (summary) summary.dataset.deliveryFee = String(fee);
+  }
+}
+
+async function loadProducts() {
+  let result = await supabase
+    .from('products')
+    .select('*, categories!inner(id,name,is_active)')
+    .eq('is_available', true)
+    .eq('categories.is_active', true)
+    .order('sort_order', { ascending: true })
+    .order('id');
+
+  if (result.error && /sort_order|is_active|schema cache/i.test(result.error.message || '')) {
+    result = await supabase
+      .from('products')
+      .select('*, categories(name)')
+      .eq('is_available', true)
+      .order('id');
+  }
+
+  const { data, error } = result;
+
+  if (error) {
+    console.error('Supabase products error:', error);
+    showToast('تعذّر تحميل المنتجات. حاول تحديث الصفحة.');
+    return false;
+  }
+
+  STORE.products = data.map((item) => {
+    const categoryRecord = Array.isArray(item.categories) ? item.categories[0] : item.categories;
+    const category = categoryRecord?.name || 'أطباق عنبة';
+
+    return {
+      id: item.slug,
+      name: item.name,
+      category,
+      categoryId: item.category_id || categoryRecord?.id || '',
+      description: item.description || '',
+      price: Number(item.price),
+      image: safeImageUrl(item.image_url),
+      alt: `صورة ${item.name} من متجر عنبة`,
+      badge: item.is_popular ? 'الأكثر طلباً' : '',
+      sortOrder: Number(item.sort_order || 0)
+    };
+  }).filter((product) => product.id && Number.isFinite(product.price) && product.price >= 0);
+
+  STORE.products.sort((first, second) => first.sortOrder - second.sortOrder);
+
+  const categoryMap = new Map();
+  STORE.products.forEach((product) => {
+    const key = product.categoryId || product.category;
+    if (!categoryMap.has(key)) categoryMap.set(key, { id: key, name: product.category });
+  });
+  STORE.categories = [...categoryMap.values()];
+  const categoryResult = await supabase.from('categories').select('id,name,is_active,sort_order').eq('is_active', true).order('sort_order', { ascending: true });
+  if (!categoryResult.error && Array.isArray(categoryResult.data)) {
+    STORE.categories = categoryResult.data.map((category) => ({ id: category.id, name: category.name }));
+  }
+
+  return true;
+}
 const productGrid = document.querySelector('#product-grid');
 const popularGrid = document.querySelector('#popular-grid');
 const drawer = document.querySelector('.cart-drawer');
@@ -39,7 +173,7 @@ function loadCart() {
     const saved = JSON.parse(localStorage.getItem(STORE.cartKey) || '{}');
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
     return Object.fromEntries(Object.entries(saved).filter(([id, quantity]) =>
-      STORE.products.some((product) => product.id === id) && Number.isInteger(quantity) && quantity > 0 && quantity < 100
+     (!STORE.products.length || STORE.products.some((product) => product.id === id))
     ));
   } catch {
     return {};
@@ -60,26 +194,43 @@ function formatPrice(amount) {
 
 function renderProductCard(product, compact = false) {
   const image = product.image
-    ? `<img src="${product.image}" alt="${product.alt}" loading="lazy">`
+    ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}" loading="lazy">`
     : '<div class="image-missing" role="img" aria-label="صورة المنتج غير متوفرة حالياً">الصورة غير متوفرة</div>';
   if (compact) {
-    return `<article class="popular-card">${image}<div class="popular-card-copy"><small>${product.category}</small><h3>${product.name}</h3><p>${product.description}</p><div class="popular-price">${formatPrice(product.price)}</div></div><a class="popular-card-arrow" href="#menu" aria-label="اطلب ${product.name}">←</a></article>`;
+    return `<article class="popular-card">${image}<div class="popular-card-copy"><small>${escapeHtml(product.category)}</small><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.description)}</p><div class="popular-price">${formatPrice(product.price)}</div></div><a class="popular-card-arrow" href="#menu" aria-label="اطلب ${escapeHtml(product.name)}">←</a></article>`;
   }
   const quantity = cart[product.id] || 0;
-  return `<article class="product-card" data-product-card="${product.id}">
-    <div class="product-image-wrap">${product.image ? `<img class="product-image" src="${product.image}" alt="${product.alt}" loading="lazy">` : `<div class="image-missing" role="img" aria-label="${product.alt}">${product.alt.replace(' حالياً', '')}</div>`}${product.badge ? `<span class="product-badge">${product.badge}</span>` : ''}</div>
-    <div class="product-content"><p class="product-category">${product.category}</p><h3>${product.name}</h3><p class="product-description">${product.description}</p>
+  return `<article class="product-card" data-product-card="${escapeHtml(product.id)}">
+    <div class="product-image-wrap">${product.image ? `<img class="product-image" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}" loading="lazy">` : `<div class="image-missing" role="img" aria-label="${escapeHtml(product.alt)}">${escapeHtml(product.alt.replace(' حالياً', ''))}</div>`}${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ''}</div>
+    <div class="product-content"><p class="product-category">${escapeHtml(product.category)}</p><h3>${escapeHtml(product.name)}</h3><p class="product-description">${escapeHtml(product.description)}</p>
       <div class="product-bottom"><span class="product-price">${formatPrice(product.price)}</span>
-        <div class="product-controls"><button type="button" class="add-button" data-card-add="${product.id}"><span aria-hidden="true">+</span> إضافة للسلة</button><span class="qty-control" aria-label="كمية ${product.name}"><span class="card-qty-value" data-card-qty-value="${product.id}" aria-live="polite">${quantity.toLocaleString('ar')}</span><button type="button" data-card-qty="-1" data-id="${product.id}" aria-label="تقليل كمية ${product.name}">−</button></span></div>
+        <div class="product-controls"><button type="button" class="add-button" data-card-add="${escapeHtml(product.id)}"><span aria-hidden="true">+</span> إضافة للسلة</button><span class="qty-control" aria-label="كمية ${escapeHtml(product.name)}"><span class="card-qty-value" data-card-qty-value="${escapeHtml(product.id)}" aria-live="polite">${quantity.toLocaleString('ar')}</span><button type="button" data-card-qty="-1" data-id="${escapeHtml(product.id)}" aria-label="تقليل كمية ${escapeHtml(product.name)}">−</button></span></div>
       </div>
     </div>
   </article>`;
 }
 
 function renderProducts() {
-  productGrid.innerHTML = STORE.products.map((product) => renderProductCard(product)).join('');
-  popularGrid.innerHTML = STORE.products.map((product) => renderProductCard(product, true)).join('');
+  const filterBar = document.querySelector('#category-filters');
+  if (filterBar) {
+    filterBar.innerHTML = [
+      `<button type="button" class="category-filter${STORE.activeCategory ? '' : ' is-active'}" data-category-filter="">كل الأطباق</button>`,
+      ...STORE.categories.map((category) => `<button type="button" class="category-filter${String(STORE.activeCategory) === String(category.id) ? ' is-active' : ''}" data-category-filter="${escapeHtml(category.id)}">${escapeHtml(category.name)}</button>`)
+    ].join('');
+  }
+  const visibleProducts = STORE.activeCategory
+    ? STORE.products.filter((product) => String(product.categoryId || product.category) === String(STORE.activeCategory))
+    : STORE.products;
+  productGrid.innerHTML = visibleProducts.map((product) => renderProductCard(product)).join('');
+  popularGrid.innerHTML = STORE.products.filter((product) => product.badge).map((product) => renderProductCard(product, true)).join('');
 }
+
+document.querySelector('#category-filters')?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-category-filter]');
+  if (!button) return;
+  STORE.activeCategory = button.dataset.categoryFilter;
+  renderProducts();
+});
 
 function getCartEntries() {
   return Object.entries(cart).map(([id, quantity]) => ({
@@ -90,31 +241,36 @@ function getCartEntries() {
 
 function cartTotals() {
   const entries = getCartEntries();
+  const subtotal = entries.reduce((sum, entry) => sum + entry.product.price * entry.quantity, 0);
+  const fulfillment = orderForm.querySelector('input[name="fulfillment"]:checked')?.value;
+  const deliveryFee = fulfillment === 'delivery' ? Math.max(0, Number(STORE.settings.delivery_fee || 0)) : 0;
   return {
     entries,
     count: entries.reduce((sum, entry) => sum + entry.quantity, 0),
-    total: entries.reduce((sum, entry) => sum + entry.product.price * entry.quantity, 0)
+    subtotal,
+    deliveryFee,
+    total: subtotal + deliveryFee
   };
 }
 
 function renderCart() {
-  const { entries, count, total } = cartTotals();
+  const { entries, count, total, deliveryFee } = cartTotals();
   cartCount.textContent = count.toLocaleString('ar');
   bottomCartCount.textContent = count.toLocaleString('ar');
   drawerEmpty.hidden = entries.length > 0;
   drawerFooter.hidden = entries.length === 0;
   drawerItems.innerHTML = entries.map(({ product, quantity }) => `
     <article class="drawer-cart-line" data-cart-line="${product.id}">
-      ${product.image ? `<img src="${product.image}" alt="">` : '<div class="image-missing cart-image-missing" aria-hidden="true">—</div>'}
-      <div class="drawer-line-info"><h3>${product.name}</h3><p>${formatPrice(product.price)} للحبة</p>
-        <div class="drawer-line-actions"><button type="button" data-change="-1" data-id="${product.id}" aria-label="تقليل كمية ${product.name}">−</button><span>${quantity.toLocaleString('ar')}</span><button type="button" data-change="1" data-id="${product.id}" aria-label="زيادة كمية ${product.name}">+</button><button type="button" class="remove-line" data-remove="${product.id}">حذف</button></div>
+      ${product.image ? `<img src="${escapeHtml(product.image)}" alt="">` : '<div class="image-missing cart-image-missing" aria-hidden="true">—</div>'}
+      <div class="drawer-line-info"><h3>${escapeHtml(product.name)}</h3><p>${formatPrice(product.price)} للحبة</p>
+        <div class="drawer-line-actions"><button type="button" data-change="-1" data-id="${escapeHtml(product.id)}" aria-label="تقليل كمية ${escapeHtml(product.name)}">−</button><span>${quantity.toLocaleString('ar')}</span><button type="button" data-change="1" data-id="${escapeHtml(product.id)}" aria-label="زيادة كمية ${escapeHtml(product.name)}">+</button><button type="button" class="remove-line" data-remove="${escapeHtml(product.id)}">حذف</button></div>
       </div><strong class="drawer-line-total">${formatPrice(product.price * quantity)}</strong>
     </article>`).join('');
   document.querySelector('#drawer-total').textContent = formatPrice(total);
 
   const checkoutItems = document.querySelector('#checkout-items');
   checkoutItems.innerHTML = entries.length
-    ? entries.map(({ product, quantity }) => `<div class="checkout-line"><span>${product.name} × ${quantity.toLocaleString('ar')}</span><span>${formatPrice(product.price * quantity)}</span></div>`).join('')
+    ? entries.map(({ product, quantity }) => `<div class="checkout-line"><span>${escapeHtml(product.name)} × ${quantity.toLocaleString('ar')}</span><span>${formatPrice(product.price * quantity)}</span></div>`).join('') + (deliveryFee ? `<div class="checkout-line"><span>رسوم التوصيل</span><span>${formatPrice(deliveryFee)}</span></div>` : '')
     : '<p class="summary-empty">أضيفوا أطباقاً للسلة لعرض ملخص الطلب.</p>';
   document.querySelector('#checkout-total').textContent = formatPrice(total);
   document.querySelector('.summary-count').textContent = `${count.toLocaleString('ar')} ${count === 1 ? 'صنف' : 'أصناف'}`;
@@ -289,9 +445,15 @@ function updateFulfillment() {
   });
 
   if (isDelivery) {
-    fulfillmentHint.textContent = 'حدد موقعك عبر Google Maps لإكمال طلب التوصيل.';
+    const deliveryAreas = Array.isArray(STORE.settings.delivery_areas)
+      ? STORE.settings.delivery_areas.filter(Boolean).join('، ')
+      : String(STORE.settings.delivery_areas || '').trim();
+    fulfillmentHint.textContent = deliveryAreas
+      ? `التوصيل متاح إلى: ${deliveryAreas}. حدد موقعك عبر Google Maps لإكمال الطلب.`
+      : 'حدد موقعك عبر Google Maps لإكمال طلب التوصيل.';
     locateButton.disabled = false;
     locationStatus.textContent = customerCoordinates ? 'تم تحديد موقعك بنجاح. يمكن إعادة تحديده قبل إرسال الطلب.' : 'يجب تحديد الموقع قبل إرسال طلب التوصيل.';
+    renderCart();
     return;
   }
 
@@ -305,6 +467,7 @@ function updateFulfillment() {
   } else {
     fulfillmentHint.textContent = 'اختاروا طريقة استلام الطلب للمتابعة.';
   }
+  renderCart();
 }
 
 orderForm.querySelectorAll('input[name="fulfillment"]').forEach((input) => input.addEventListener('change', updateFulfillment));
@@ -367,7 +530,7 @@ locateButton.addEventListener('click', async () => {
 });
 
 orderForm.addEventListener('input', () => { formMessage.textContent = ''; });
-orderForm.addEventListener('submit', (event) => {
+orderForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   formMessage.textContent = '';
   if (!orderForm.reportValidity()) return;
@@ -377,7 +540,7 @@ orderForm.addEventListener('submit', (event) => {
     orderForm.elements.phone.focus();
     return;
   }
-  const { entries, total } = cartTotals();
+  const { entries, total, subtotal } = cartTotals();
   if (!entries.length) {
     formMessage.textContent = 'أضيفوا طبقاً واحداً على الأقل قبل إرسال الطلب.';
     document.querySelector('#menu').scrollIntoView({ behavior: 'smooth' });
@@ -386,6 +549,15 @@ orderForm.addEventListener('submit', (event) => {
 
   const fields = new FormData(orderForm);
   const fulfillment = fields.get('fulfillment');
+  if (STORE.settings.accepting_orders === false) {
+    formMessage.textContent = 'نعتذر، استقبال الطلبات متوقف حالياً.';
+    return;
+  }
+  const minimumOrder = Number(STORE.settings.minimum_order || 0);
+  if (minimumOrder > 0 && subtotal < minimumOrder) {
+    formMessage.textContent = `الحد الأدنى للطلب ${formatPrice(minimumOrder)}.`;
+    return;
+  }
   if (fulfillment === 'delivery' && !customerCoordinates) {
     formMessage.textContent = 'يجب تحديد موقعك عبر Google Maps قبل إرسال طلب التوصيل.';
     locationStatus.textContent = 'حددوا موقعكم عبر Google Maps لإكمال طلب التوصيل.';
@@ -396,7 +568,10 @@ orderForm.addEventListener('submit', (event) => {
   const itemLines = entries.map(({ product, quantity }) =>
     `• ${product.name} — الكمية: ${quantity} — سعر الحبة: ${product.price} ر.ي — الإجمالي: ${product.price * quantity} ر.ي`
   );
-  const message = [
+  let deliveryFee = fulfillment === 'delivery' ? Math.max(0, Number(STORE.settings.delivery_fee || 0)) : 0;
+  let grandTotal = total;
+  let confirmedItems = entries.map(({ product, quantity }) => ({ name: product.name, quantity, price: product.price, total: product.price * quantity }));
+  const messageLines = [
     'طلب جديد من متجر عنبة EANABA',
     '',
     `الاسم: ${fields.get('customerName').trim()}`,
@@ -411,15 +586,61 @@ orderForm.addEventListener('submit', (event) => {
     'الأطباق المطلوبة:',
     ...itemLines,
     '',
-    `الإجمالي التقديري: ${total} ريال يمني`,
+    ...(deliveryFee ? [`رسوم التوصيل: ${deliveryFee} ريال يمني`] : []),
+    `الإجمالي التقديري: ${grandTotal} ريال يمني`,
     `ملاحظات: ${fields.get('notes').trim() || 'لا توجد'}`,
     '',
     'أعلم أن الطلب لا يتأكد إلا بعد إرسال الرسالة وموافقة المتجر.'
-  ].join('\n');
+  ];
+
+  let savedOrderNumber = '';
+  const submitButton = orderForm.querySelector('.submit-order');
+  submitButton.disabled = true;
+  submitButton.querySelector('span').textContent = 'جارٍ حفظ الطلب…';
+  try {
+    const { data: savedOrder, error: saveError } = await supabase.functions.invoke('create-order', {
+      body: {
+        customer_name: String(fields.get('customerName')).trim(),
+        phone: String(fields.get('phone')).trim(),
+        fulfillment,
+        district: fields.get('district'),
+        address: fields.get('address'),
+        latitude: customerCoordinates?.latitude,
+        longitude: customerCoordinates?.longitude,
+        notes: fields.get('notes'),
+        items: entries.map(({ product, quantity }) => ({ slug: product.id, quantity }))
+      }
+    });
+    if (saveError) throw saveError;
+    savedOrderNumber = savedOrder?.order_number || '';
+    if (Number.isFinite(Number(savedOrder?.delivery_fee))) deliveryFee = Number(savedOrder.delivery_fee);
+    if (Number.isFinite(Number(savedOrder?.total))) grandTotal = Number(savedOrder.total);
+    if (Array.isArray(savedOrder?.items)) confirmedItems = savedOrder.items;
+    const itemsHeadingIndex = messageLines.indexOf('الأطباق المطلوبة:');
+    if (itemsHeadingIndex >= 0) {
+      messageLines.splice(itemsHeadingIndex + 1, itemLines.length,
+        ...confirmedItems.map((item) => `• ${item.name} — الكمية: ${item.quantity} — سعر الحبة: ${item.price} ر.ي — الإجمالي: ${item.total} ر.ي`));
+    }
+    const deliveryLine = messageLines.findIndex((line) => line.startsWith('رسوم التوصيل:'));
+    if (deliveryLine >= 0) messageLines[deliveryLine] = `رسوم التوصيل: ${deliveryFee} ريال يمني`;
+    const totalLine = messageLines.findIndex((line) => line.startsWith('الإجمالي التقديري:'));
+    if (totalLine >= 0) messageLines[totalLine] = `الإجمالي التقديري: ${grandTotal} ريال يمني`;
+    if (savedOrderNumber) messageLines.splice(1, 0, `رقم الطلب: ${savedOrderNumber}`);
+  } catch (error) {
+    console.error('Order could not be saved:', error);
+    showToast('تعذر حفظ الطلب في النظام؛ سنفتح واتساب لإرساله يدوياً.');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.querySelector('span').textContent = 'إرسال الطلب عبر واتساب';
+  }
+
+  const message = messageLines.join('\n');
 
   const whatsappUrl = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(message)}`;
   openExternalUrl(whatsappUrl);
-  formMessage.textContent = 'فتحنا واتساب برسالة الطلب. أرسلوا الرسالة وانتظروا موافقة المتجر لتأكيد الطلب.';
+  formMessage.textContent = savedOrderNumber
+    ? `تم حفظ الطلب ${savedOrderNumber}. فتحنا واتساب لإرسال تفاصيله، ولا يتأكد إلا بعد موافقة المتجر.`
+    : 'فتحنا واتساب برسالة الطلب. لم يتأكد حفظه في النظام؛ أرسلوا الرسالة وانتظروا موافقة المتجر.';
 });
 
 const themeToggle = document.querySelector('.theme-toggle');
@@ -434,19 +655,61 @@ function applyTheme(theme) {
   themeToggle.setAttribute('title', isDark ? 'الوضع النهاري' : 'الوضع الليلي');
 }
 
-applyTheme('dark');
+applyTheme(localStorage.getItem('eanaba-theme') || STORE.settings.appearance || 'dark');
 
 themeToggle.addEventListener('click', () => {
   const isDark = !document.body.classList.contains('dark-theme');
   applyTheme(isDark ? 'dark' : 'light');
+  localStorage.setItem('eanaba-theme', isDark ? 'dark' : 'light');
 });
-
 document.querySelector('#current-year').textContent = new Date().getFullYear();
-renderProducts();
-renderCart();
-updateBottomNavigation();
-updateCardQuantities();
 
+async function initializeStore() {
+  await loadStoreSettings();
+  const loaded = await loadProducts();
+
+  if (!loaded) {
+    renderCart();
+    updateBottomNavigation();
+    return;
+  }
+
+  // الاحتفاظ فقط بالمنتجات الموجودة في قاعدة البيانات
+  cart = Object.fromEntries(
+    Object.entries(cart).filter(([id]) =>
+      STORE.products.some((product) => product.id === id)
+    )
+  );
+
+  saveCart();
+  renderProducts();
+  renderCart();
+  updateBottomNavigation();
+  updateCardQuantities();
+}
+
+initializeStore();
+const storeRealtime = supabase.channel('eanaba-store-updates')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
+    if (!await loadProducts()) return;
+    cart = Object.fromEntries(Object.entries(cart).filter(([id]) => STORE.products.some((product) => product.id === id)));
+    saveCart();
+    renderProducts();
+    renderCart();
+  })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, async () => {
+    if (!await loadProducts()) return;
+    renderProducts();
+  })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, async () => {
+    await loadStoreSettings();
+  })
+  .subscribe((status) => {
+    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      console.warn('Store realtime is unavailable; reload the page to refresh catalog changes.');
+    }
+  });
+window.addEventListener('beforeunload', () => supabase.removeChannel(storeRealtime), { once: true });
 function updateCardQuantities() {
   STORE.products.forEach((product) => {
     const quantityElement = document.querySelector(`[data-card-qty-value="${product.id}"]`);

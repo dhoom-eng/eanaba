@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="auth-pending">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#185f46">
+  <meta name="description" content="لوحة إدارة متجر عنبة">
+  <title>لوحة التحكم | عنبة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="vendor/lucide.min.js" defer></script>
+  <script>document.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons?.({ attrs: { 'stroke-width': 1.8 } }));</script>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="admin-brand" href="dashboard.html"><span class="brand-mark"><i data-lucide="grape" aria-hidden="true"></i></span><span class="brand-copy"><strong>عنبة</strong><small>إدارة المتجر</small></span></a>
+      <div class="sidebar-caption">القائمة الرئيسية</div>
+      <nav class="side-nav" aria-label="التنقل الإداري">
+        <button class="nav-item active" data-view="dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i><b>نظرة عامة</b></button>
+        <button class="nav-item" data-view="products"><i data-lucide="package-2" aria-hidden="true"></i><b>المنتجات</b></button>
+        <button class="nav-item" data-view="categories"><i data-lucide="tags" aria-hidden="true"></i><b>التصنيفات</b></button>
+        <button class="nav-item" data-view="orders"><i data-lucide="shopping-bag" aria-hidden="true"></i><b>الطلبات</b></button>
+        <button class="nav-item" data-view="media"><i data-lucide="images" aria-hidden="true"></i><b>مكتبة الوسائط</b></button>
+        <button class="nav-item" data-view="settings"><i data-lucide="settings-2" aria-hidden="true"></i><b>إعدادات المتجر</b></button>
+        <button class="nav-item" data-view="users"><i data-lucide="users-round" aria-hidden="true"></i><b>المستخدمون والصلاحيات</b></button>
+        <button class="nav-item" data-view="activity"><i data-lucide="history" aria-hidden="true"></i><b>سجل النشاط</b></button>
+      </nav>
+      <div class="sidebar-bottom"><a href="../index.html" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i><span>عرض المتجر</span></a><button id="signout-button"><i data-lucide="log-out" aria-hidden="true"></i><span>تسجيل الخروج</span></button></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="mobile-menu" aria-label="فتح القائمة"><i data-lucide="menu" aria-hidden="true"></i></button>
+        <button class="icon-button collapse-menu" id="collapse-sidebar" aria-label="طي القائمة الجانبية"><i data-lucide="panel-right-close" aria-hidden="true"></i></button>
+        <div class="breadcrumb"><span>عنبة</span><span>/</span><strong id="current-title">نظرة عامة</strong></div>
+        <div class="top-actions"><span class="connection-status" id="connection-status"><i></i> جارٍ التحقق</span><button class="icon-button" id="theme-button" aria-label="تبديل المظهر"><i data-lucide="moon" aria-hidden="true"></i></button><div class="profile-chip"><span class="avatar" id="profile-avatar">ع</span><span><strong id="profile-name">مدير المتجر</strong><small id="profile-role">—</small></span></div></div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="view active" id="view-dashboard">
+          <div class="page-heading"><div><p class="eyebrow">مساحة عمل عنبة</p><h1>نظرة عامة</h1><p class="muted">ملخص مباشر للبيانات التي تسمح بها قاعدة البيانات.</p></div><button class="button button-secondary" data-refresh>↻ تحديث البيانات</button></div>
+          <div class="notice" id="schema-notice" hidden></div>
+          <div class="stat-grid">
+            <article class="stat-card"><span class="stat-icon green">▣</span><div><small>إجمالي المنتجات</small><strong id="stat-products">—</strong><span class="stat-foot">من قاعدة البيانات</span></div></article>
+            <article class="stat-card"><span class="stat-icon mint">✓</span><div><small>المنتجات المتاحة</small><strong id="stat-available">—</strong><span class="stat-foot">متاحة للعرض</span></div></article>
+            <article class="stat-card"><span class="stat-icon amber">◌</span><div><small>غير المتاحة</small><strong id="stat-unavailable">—</strong><span class="stat-foot">مخفية أو غير متوفرة</span></div></article>
+            <article class="stat-card"><span class="stat-icon violet">▤</span><div><small>التصنيفات</small><strong id="stat-categories">—</strong><span class="stat-foot">من قاعدة البيانات</span></div></article>
+            <article class="stat-card"><span class="stat-icon blue">▧</span><div><small>الطلبات</small><strong id="stat-orders">—</strong><span class="stat-foot">حسب الجدول المتاح</span></div></article>
+            <article class="stat-card"><span class="stat-icon rose">◷</span><div><small>الطلبات الجديدة</small><strong id="stat-new-orders">—</strong><span class="stat-foot">تحتاج إلى مراجعة</span></div></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel"><div class="panel-heading"><div><h2>أحدث الطلبات</h2><p>لا تظهر بيانات تجريبية</p></div><button class="text-button" data-goto="orders">كل الطلبات ←</button></div><div id="recent-orders" class="table-wrap"><div class="loading-state">جارٍ تحميل البيانات…</div></div></article>
+            <article class="panel"><div class="panel-heading"><div><h2>المنتجات الأكثر طلباً</h2><p>تعتمد على تفاصيل الطلبات المحفوظة</p></div></div><div id="popular-products" class="empty-state">ستظهر الإحصائية عند توفر بيانات طلبات وبنودها.</div></article>
+          </div>
+          <article class="panel sales-panel"><div class="panel-heading"><div><h2>ملخص المبيعات</h2><p>يُحسب فقط من الطلبات المحفوظة في قاعدة البيانات</p></div><span class="sales-value" id="sales-total">—</span></div><div id="sales-note" class="muted">لا يمكن تأكيد إجمالي المبيعات قبل التحقق من مخطط الطلبات.</div></article>
+        </section>
+
+        <section class="view" id="view-products" data-permission="products.read">
+          <div class="page-heading"><div><p class="eyebrow">كتالوج المتجر</p><h1>إدارة المنتجات</h1><p class="muted">أضف المنتجات وعدّل بياناتها وصورها وترتيبها.</p></div><button class="button button-primary" id="add-product">＋ إضافة منتج</button></div>
+          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="product-search" type="search" placeholder="ابحث باسم المنتج أو slug"></label><select id="product-category-filter" aria-label="تصفية حسب التصنيف"><option value="">كل التصنيفات</option></select><select id="product-availability-filter" aria-label="تصفية حسب التوفر"><option value="">كل الحالات</option><option value="true">متاح</option><option value="false">غير متاح</option></select><button class="button button-secondary" data-refresh>↻ تحديث</button></div>
+          <div class="panel table-panel"><div id="products-table" class="table-wrap"><div class="loading-state">جارٍ تحميل المنتجات…</div></div></div>
+        </section>
+
+        <section class="view" id="view-categories" data-permission="categories.read">
+          <div class="page-heading"><div><p class="eyebrow">تنظيم القائمة</p><h1>التصنيفات</h1><p class="muted">لا يمكن حذف تصنيف مرتبط بمنتجات.</p></div><button class="button button-primary" id="add-category">＋ إضافة تصنيف</button></div>
+          <div class="panel table-panel"><div id="categories-table" class="table-wrap"><div class="loading-state">جارٍ تحميل التصنيفات…</div></div></div>
+        </section>
+
+        <section class="view" id="view-orders" data-permission="orders.read">
+          <div class="page-heading"><div><p class="eyebrow">خدمة العملاء</p><h1>الطلبات</h1><p class="muted">تظهر الطلبات المحفوظة فقط. الطلب المرسل إلى واتساب وحده لا يُحفظ تلقائياً.</p></div><button class="button button-secondary" data-refresh>↻ تحديث</button></div>
+          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="order-search" type="search" placeholder="رقم الطلب أو اسم العميل أو الهاتف"></label><select id="order-status-filter" aria-label="تصفية حسب حالة الطلب"><option value="">كل الحالات</option><option value="new">جديد</option><option value="reviewing">قيد المراجعة</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="out_for_delivery">خرج للتوصيل</option><option value="completed">مكتمل</option><option value="cancelled">ملغي</option></select></div>
+          <div class="panel table-panel"><div id="orders-table" class="table-wrap"><div class="loading-state">جارٍ تحميل الطلبات…</div></div></div>
+        </section>
+
+        <section class="view" id="view-media" data-permission="media.read">
+          <div class="page-heading"><div><p class="eyebrow">ملفات المتجر</p><h1>مكتبة الوسائط</h1><p class="muted">الرفع إلى Supabase Storage يتطلب إعداد bucket وسياساته.</p></div><label class="button button-primary upload-label">＋ رفع صور<input id="media-upload" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden></label></div>
+          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="media-search" type="search" placeholder="ابحث في أسماء الصور"></label><button class="button button-secondary" data-refresh>↻ تحديث</button></div>
+          <div class="media-grid" id="media-grid"><div class="loading-state">جارٍ تحميل مكتبة الوسائط…</div></div>
+        </section>
+
+        <section class="view" id="view-settings" data-permission="settings.read">
+          <div class="page-heading"><div><p class="eyebrow">هوية المتجر وتجربته</p><h1>إعدادات المتجر</h1><p class="muted">تُحمّل الإعدادات من قاعدة البيانات بعد إعداد جدولها وسياسات القراءة.</p></div></div>
+          <form id="settings-form" class="panel settings-form"><div class="form-grid">
+            <label>اسم المتجر<input name="store_name" maxlength="100"></label><label>شعار المتجر (رابط صورة)<input name="store_logo" type="url" maxlength="1000"></label>
+            <label>رقم واتساب<input name="whatsapp" inputmode="tel" maxlength="20"></label><label>المظهر الافتراضي<select name="appearance"><option value="dark">ليلي</option><option value="light">نهاري</option></select></label>
+            <label class="wide">وصف المتجر<textarea name="description" rows="3" maxlength="500"></textarea></label><label>الحد الأدنى للطلب<input name="minimum_order" type="number" min="0" step="1"></label><label>رسوم التوصيل<input name="delivery_fee" type="number" min="0" step="1"></label>
+            <label class="wide">مناطق التوصيل<textarea name="delivery_areas" rows="2" maxlength="500"></textarea></label><label>أوقات العمل<input name="working_hours" maxlength="200"></label><label>رسالة الترحيب<input name="welcome_message" maxlength="300"></label>
+            <label class="wide">روابط التواصل (JSON)<textarea name="social_links" rows="3" placeholder='{"instagram":"https://…"}'></textarea></label>
+            <label class="check-field wide"><input name="accepting_orders" type="checkbox"><span>استقبال الطلبات مفعّل</span></label>
+          </div><div class="form-actions"><button class="button button-primary" type="submit">حفظ الإعدادات</button><span class="muted" id="settings-message"></span></div></form>
+        </section>
+
+        <section class="view" id="view-users" data-permission="users.read">
+          <div class="page-heading"><div><p class="eyebrow">فريق عنبة</p><h1>المستخدمون والصلاحيات</h1><p class="muted">إدارة الحسابات تتطلب نشر الوظيفة الآمنة server-side.</p></div><button class="button button-primary" id="add-user">＋ إضافة مستخدم</button></div>
+          <div class="notice notice-info">لا تُنشأ الحسابات من المتصفح ولا تُخزّن كلمات المرور هنا. تتم العمليات الإدارية عبر Supabase Edge Function بعد نشرها.</div>
+          <div class="panel table-panel"><div id="users-table" class="table-wrap"><div class="loading-state">جارٍ تحميل المستخدمين…</div></div></div>
+        </section>
+
+        <section class="view" id="view-activity" data-permission="activity.read">
+          <div class="page-heading"><div><p class="eyebrow">التدقيق والمساءلة</p><h1>سجل النشاط</h1><p class="muted">السجل للقراءة فقط للمستخدمين، ويُنشأ من قاعدة البيانات.</p></div><button class="button button-secondary" data-refresh>↻ تحديث</button></div>
+          <div class="panel table-panel"><div id="activity-table" class="table-wrap"><div class="loading-state">جارٍ تحميل السجل…</div></div></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog class="admin-dialog" id="editor-dialog"><form method="dialog"><button class="dialog-close" aria-label="إغلاق">×</button></form><div id="dialog-content"></div></dialog>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

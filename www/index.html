@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <script src="script.js" defer></script>
+ <script type="module" src="script.js"></script>
   <script>
     document.documentElement.classList.add('dark-theme');
   </script>
@@ -58,6 +58,7 @@
       <div class="section-shell">
         <div class="section-heading menu-heading"><div><span class="eyebrow">لقمتكم الجاية علينا</span><h2>أطباق <em>عنبة</em></h2></div><p>أطباق شهية تُحضّر طازجة. اختاروا الكمية المناسبة وأضيفوها للسلة.</p></div>
         <p class="price-notice"><span aria-hidden="true">➖</span>الأسعار الظاهرة معتمدة و حقيقية .</p>
+        <div class="customer-category-filters" id="category-filters" aria-label="تصفية المنتجات حسب التصنيف"></div>
         <div class="product-grid" id="product-grid" aria-live="polite"></div>
       </div>
     </section>
@@ -110,7 +111,7 @@
       </div>
     </section>
 
-    <section class="contact-band section-shell" id="contact"><div><span class="eyebrow">حياكم الله</span><h2>نورتوا <em>عنبة!</em></h2><p>نستقبل طلباتكم واستفساراتكم بكل سرور.</p></div><a class="contact-whatsapp" href="https://wa.me/967770399011" target="_blank" rel="noopener noreferrer"><span class="contact-wa-icon" aria-hidden="true">✆</span><span><small>واتساب المتجر</small><strong dir="ltr">+967 770 399 011</strong></span><span class="contact-arrow" aria-hidden="true">↗</span></a><div class="contact-place"><span aria-hidden="true">⌖</span><span><strong>حضرموت – سيئون – الغرفة</strong><small>نطبخ لكم من قلب الوادي</small></span></div></section>
+    <section class="contact-band section-shell" id="contact"><div><span class="eyebrow">حياكم الله</span><h2>نورتوا <em>عنبة!</em></h2><p>نستقبل طلباتكم واستفساراتكم بكل سرور.</p><nav class="social-links" id="social-links" aria-label="حسابات التواصل الاجتماعي" hidden></nav></div><a class="contact-whatsapp" href="https://wa.me/967770399011" target="_blank" rel="noopener noreferrer"><span class="contact-wa-icon" aria-hidden="true">✆</span><span><small>واتساب المتجر</small><strong dir="ltr">+967 770 399 011</strong></span><span class="contact-arrow" aria-hidden="true">↗</span></a><div class="contact-place"><span aria-hidden="true">⌖</span><span><strong>حضرموت – سيئون – الغرفة</strong><small>نطبخ لكم من قلب الوادي</small></span></div></section>
   </main>
   <footer class="site-footer"><a class="footer-brand" href="#home">عنبة <b>EANABA</b></a><p>طعم البيت.. في كل حبة.</p><small>© <span id="current-year"></span> عنبة EANABA · حضرموت – سيئون – الغرفة</small></footer>
 
