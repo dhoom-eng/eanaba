@@ -1,6 +1,6 @@
 [build]
   command = "node scripts/prepare-netlify.mjs"
-  publish = "www"
+  publish = "dist"
 
 [[redirects]]
   from = "/admin/dashboard"
